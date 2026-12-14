@@ -120,7 +120,7 @@ default. See `examples/next-demo/next.config.ts`.
 
 Pages with `includeInSitemap && index` and a non-missing record, plus every stored article URL per
 stored version — the lead of each language at `articlePath(lang, slug)`, every other version at its
-locale URL, each `<url>` carrying the full hreflang set of its externalId (see "Per-country pages"). `alternates` come from the page's `group`, except that a page at a stored article version's URL carries that article's hreflang set, because a group holds only one URL per plain `lang`; `lastmod` from
+locale URL, each `<url>` carrying the full hreflang set of its externalId (see "Per-country pages"). `alternates` come from the page's `group` (`groupAlternates`: per locale when its members carry `seo.hreflang`, see "Per-country pages"), except that a page at a stored article version's URL carries that article's hreflang set, because a group holds only one URL per plain `lang`; `lastmod` from
 `updatedAt`; `priority` from the page SEO, falling back to `settings.pageDefaults[type].priority`
 and then to `0.5` — there is no per-type magic number; `changefreq` from
 `settings.pageDefaults[type].changefreq`. Phase 1 ships a single `/sitemap.xml`; `sitemapXml` throws when the URL set exceeds 5,000 entries
@@ -220,6 +220,19 @@ the language URL only). core-js `getArticle(store, langOrLocale, slug)` and
 `Seo::parseLocalePrefix(...)`; WordPress `doitrous_seo_get_article(...)`,
 `doitrous_seo_parse_locale_prefix(...)`. `store.findArticleBySlug(langOrLocale, slug)` (and each
 port's equivalent) accepts either form too and is what the 409 uses.
+
+**Page groups of per-country versions (0.2.7, hub contract 1.28.0).** The hub registers every
+version of an article as a snapshot page in one group, each under its plain `lang`, so two Arabic
+versions share `ar`. A group keyed by plain `lang` holds one URL per language: `ar` named
+whichever version came last, and the lead dropped out of its own set, in the head and the sitemap.
+From 1.28.0 such a page carries `seo.hreflang {locale, lead?, source?}`: its locale, `lead: false`
+when it is not its language's lead, `source: true` on the version the others came from. A group
+where any member carries it follows the article rule above: every `locale` → its URL, each plain
+`lang` → its lead's URL (a member without `lead: false`), `x-default` → the `source`, else `en`,
+else the first. A group where none does is unchanged. It sits inside `seo`, the record every store
+keeps whole, so no store or migration changed. core-js `groupAlternates(settings, group)`, Laravel
+`Snapshot::groupAlternates()`, WordPress `doitrous_seo_group_alternates()`; `resolveSeo` and the
+sitemap both use it. A runtime before 0.2.7 ignores the field.
 
 ## v2 fields (Phase 5, AI readability)
 

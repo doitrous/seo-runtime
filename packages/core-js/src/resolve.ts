@@ -7,6 +7,29 @@ export function absoluteUrl(settings: Settings, lang: string, path: string): str
   return origin ? `${origin}${path.startsWith('/') ? '' : '/'}${path}` : path
 }
 
+/**
+ * hreflang for a page group. Keyed by plain `lang` (one URL per language), with `x-default` the
+ * `en` member, else the first. A group whose members carry `seo.hreflang` (hub contract 1.28.0: the
+ * versions of a per-country article) follows the article rule instead, which a plain-`lang` key
+ * cannot express, since two Arabic versions would collide on `ar`: every locale → its URL, each
+ * language → its lead's URL, `x-default` → the source (else `en`, else the first).
+ */
+export function groupAlternates(s: Settings, group: Pick<SnapshotPage, 'lang' | 'path' | 'seo'>[]): Record<string, string> {
+  const out: Record<string, string> = {}
+  const url = (g: (typeof group)[number]) => absoluteUrl(s, g.lang, g.path)
+  const v = (g: (typeof group)[number]) => g.seo?.hreflang
+  if (!group.some((g) => v(g)?.locale)) {
+    for (const g of group) out[g.lang] = url(g)
+  } else {
+    for (const g of group) { const l = v(g)?.locale; if (l) out[l] = url(g) }
+    for (const g of group) if (v(g)?.lead !== false && !(g.lang in out)) out[g.lang] = url(g)
+    const source = group.find((g) => v(g)?.source)
+    if (source) return { ...out, 'x-default': url(source) }
+  }
+  const lang = out.en ? 'en' : Object.keys(out)[0]
+  return lang ? { ...out, 'x-default': out[lang] } : out
+}
+
 export function organizationJsonLd(settings: Settings): Record<string, unknown> | null {
   const o = settings.organization
   if (!o?.name) return null
@@ -51,11 +74,8 @@ export function composeSeo(
 
   // `resolveSeo` always passes at least the page itself, but `composeSeo` is exported and the
   // Laravel/WordPress ports call it with a bare page, so the fallback stays.
-  const alternates: Record<string, string> = {}
-  for (const g of group) alternates[g.lang] = absoluteUrl(s, g.lang, g.path)
-  if (!group.length && page) alternates[page.lang] = canonical
-  const defaultLang = alternates.en ? 'en' : Object.keys(alternates)[0]
-  if (defaultLang) alternates['x-default'] = alternates[defaultLang]
+  const alternates = group.length ? groupAlternates(s, group)
+    : page ? { [page.lang]: canonical, 'x-default': canonical } : {}
 
   const og = {
     title: seo?.og?.title || title,

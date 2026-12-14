@@ -60,6 +60,13 @@ export type PageSeo = {
   index: boolean; follow: boolean; includeInSitemap: boolean; priority: number
   og: Meta; twitter: Meta; schemaType: string
   structuredData: Record<string, unknown>[]; faq: { q: string; a: string }[]
+  /**
+   * Hub contract 1.28.0, optional: which version of its group this page is, when the group holds
+   * several of one language (a per-country article). `locale` is the version's locale (`ar-EG`);
+   * `lead: false` marks a version that is not its language's lead; `source: true` the version the
+   * others were translated from. Inside `seo` because every store keeps that record whole.
+   */
+  hreflang?: { locale: string; lead?: boolean; source?: boolean }
 }
 
 export type SnapshotPage = {

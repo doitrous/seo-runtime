@@ -4,7 +4,7 @@ Tags: seo, redirects, sitemap, robots
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 8.0
-Stable tag: 0.2.6
+Stable tag: 0.2.7
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -132,6 +132,10 @@ off a path; each article's `hreflang` array holds every alternate. The articles 
 after the plugin is updated.
 
 == Changelog ==
+
+= 0.2.7 =
+* Per-country versions of an article (ar-SA and ar-EG, say) each keep their own hreflang link,
+  and the plain language points at the lead, when the hub sends `seo.hreflang` on its pages.
 
 = 0.2.6 =
 * Canonical, hreflang, og:url and sitemap URLs follow the permalink structure's trailing slash,

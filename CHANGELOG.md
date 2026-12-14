@@ -3,6 +3,20 @@
 One version across every package (`@omary98/seo-runtime-core`, `-next`, `-express`,
 `doitrous/seo-runtime-laravel`, the `doitrous-seo` WordPress plugin).
 
+## 0.2.7 — per-country versions keep their own hreflang in a page group (hub contract 1.28.0)
+
+- **Fix.** The hub groups every version of an article under its plain `lang`, so on a site with
+  two Arabic versions (ar-SA lead, ar-EG) `ar` pointed at `/blog/ar-eg/x`, and the lead was left
+  out of its own hreflang set: in every version's head, and in the sitemap for any version whose
+  URL is not a stored article (0.2.2 already covered those). From hub contract 1.28.0 each such
+  page carries `seo.hreflang {locale, lead?, source?}`, and a group whose members carry it follows
+  the article rule: each locale to its URL, each language to its lead, `x-default` to the source.
+  Groups without it are unchanged. All stacks: core-js `groupAlternates()` (used by `resolveSeo`
+  and `sitemapEntries`), Laravel `Snapshot::groupAlternates()`, WordPress
+  `doitrous_seo_group_alternates()`.
+- **No migration.** The field lives inside the page's `seo` record, which every store already
+  keeps whole (the SQL and Eloquent stores as one JSON column).
+
 ## 0.2.6 — WordPress: URLs follow the permalink structure's trailing slash
 
 WordPress plugin only; the other packages are bumped to keep one version.

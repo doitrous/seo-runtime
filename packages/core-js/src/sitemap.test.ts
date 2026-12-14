@@ -174,3 +174,21 @@ test('an article the hub already lists as a snapshot page appears once, and a no
   const hidden = page({ ...asPage, seo: { ...seo, index: false } })
   assert.deepEqual(sitemapEntries(snap({ pages: [hidden] }), [article()]).map((e) => e.loc), [])
 })
+
+test('a page group whose members carry locale lists each version under its locale and its lead under the language', () => {
+  const v = (lang: string, path: string, hreflang: NonNullable<SnapshotPage['seo']['hreflang']>) =>
+    page({ key: `article:9:${hreflang.locale}`, type: 'article', lang, path, group: 'article:9', seo: { ...seo, hreflang } })
+  const s = snap({ pages: [
+    v('ar', '/blog/ar/x', { locale: 'ar-SA', lead: true, source: true }),
+    v('ar', '/blog/ar-eg/x', { locale: 'ar-EG', lead: false }),
+    v('en', '/blog/en/x', { locale: 'en-GB', lead: true }),
+  ] })
+  const entries = sitemapEntries(s, [])
+  assert.equal(entries.length, 3)
+  for (const e of entries) {
+    assert.deepEqual(e.alternates, {
+      'ar-SA': 'https://x.com/blog/ar/x', 'ar-EG': 'https://x.com/blog/ar-eg/x', 'en-GB': 'https://x.com/blog/en/x',
+      ar: 'https://x.com/blog/ar/x', en: 'https://x.com/blog/en/x', 'x-default': 'https://x.com/blog/ar/x',
+    })
+  }
+})

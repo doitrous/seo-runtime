@@ -186,3 +186,24 @@ test('a page title containing $& is inserted literally into the title template',
   const r = composeSeo({ ...page, title: 'Anna $& Fahmy', seo: { ...page.seo, seoTitle: '' } }, settings, page.path, 'en')
   assert.equal(r.title, 'Anna $& Fahmy, dermatologist | X')
 })
+
+// Hub contract 1.28.0: the versions of a per-country article share one page group, two of them
+// in Arabic. Keyed by plain `lang` they collided, and `ar` named whichever came last (ar-EG).
+test('a page group whose members carry locale follows the article hreflang rule', () => {
+  const v = (lang: string, path: string, hreflang: NonNullable<SnapshotPage['seo']['hreflang']>): SnapshotPage =>
+    ({ ...page, key: `article:9:${hreflang.locale}`, type: 'article', lang, path, group: 'article:9', seo: { ...page.seo, hreflang } })
+  const group = [
+    v('ar', '/blog/ar/x', { locale: 'ar-SA', lead: true, source: true }),
+    v('ar', '/blog/ar-eg/x', { locale: 'ar-EG', lead: false }),
+    v('en', '/blog/en/x', { locale: 'en-GB', lead: true }),
+  ]
+  for (const p of group) {
+    assert.deepEqual(composeSeo(p, settings, p.path, p.lang, group).alternates, {
+      'ar-SA': 'https://x.com/blog/ar/x', 'ar-EG': 'https://x.com/blog/ar-eg/x', 'en-GB': 'https://x.com/blog/en/x',
+      ar: 'https://x.com/blog/ar/x', en: 'https://x.com/blog/en/x', 'x-default': 'https://x.com/blog/ar/x',
+    })
+  }
+  // No source flagged: x-default falls back to en, as for a plain group.
+  const unflagged = group.map((p) => ({ ...p, seo: { ...p.seo, hreflang: { ...p.seo.hreflang!, source: false } } }))
+  assert.equal(composeSeo(unflagged[0], settings, '/blog/ar/x', 'ar', unflagged).alternates['x-default'], 'https://x.com/blog/en/x')
+})
