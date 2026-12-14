@@ -1,6 +1,6 @@
 import type { ArticlePath, Snapshot, StoredArticle } from './types.ts'
 import { DEFAULT_ARTICLE_PATH, DEFAULT_PAGE_DEFAULTS } from './types.ts'
-import { absoluteUrl } from './resolve.ts'
+import { absoluteUrl, groupAlternates } from './resolve.ts'
 import { articleHreflang, articleVersionPath, localeOf, withVersionDefaults, type ArticleLocalePath } from './locale.ts'
 
 // The per-file URL limit from the contract. The sitemap index that would split a bigger site
@@ -27,11 +27,6 @@ const day = (iso: string) => {
   if (!iso) return undefined
   const d = new Date(iso)
   return Number.isNaN(d.getTime()) ? undefined : d.toISOString().slice(0, 10)
-}
-
-function withDefault(alternates: Record<string, string>): Record<string, string> {
-  const lang = alternates.en ? 'en' : Object.keys(alternates)[0]
-  return lang ? { ...alternates, 'x-default': alternates[lang] } : alternates
 }
 
 /**
@@ -73,8 +68,6 @@ export function sitemapEntries(
   for (const p of snapshot.pages) {
     if (!p.seo.index || !p.seo.includeInSitemap) continue
     const group = p.group ? (byGroup.get(p.group) ?? [p]) : [p]
-    const alternates: Record<string, string> = {}
-    for (const g of group) alternates[g.lang] = absoluteUrl(s, g.lang, g.path)
     const typeDefaults = s.pageDefaults[p.type] ?? DEFAULT_PAGE_DEFAULTS
     const loc = absoluteUrl(s, p.lang, p.path)
     out.push({
@@ -82,7 +75,7 @@ export function sitemapEntries(
       changefreq: typeDefaults.changefreq,
       priority: p.seo.priority ?? typeDefaults.priority ?? 0.5,
       // A page group holds one URL per plain lang, so it cannot name a per-country version.
-      alternates: articleAlternates.get(loc.replace(/\/+$/, '')) ?? withDefault(alternates),
+      alternates: articleAlternates.get(loc.replace(/\/+$/, '')) ?? groupAlternates(s, group),
     })
   }
 

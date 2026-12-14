@@ -15,13 +15,6 @@ function doitrous_seo_xml_escape(string $s): string {
     return str_replace(['&', '<', '>', '"', "'"], ['&amp;', '&lt;', '&gt;', '&quot;', '&apos;'], $s);
 }
 
-function doitrous_seo_with_default(array $alternates): array {
-    $lang = isset($alternates['en']) ? 'en' : array_key_first($alternates);
-    if ($lang !== null) $alternates['x-default'] = $alternates[$lang];
-
-    return $alternates;
-}
-
 /** Omits lastmod for anything shorter than a 10-char ISO date, mirroring sitemap.ts's NaN guard. */
 function doitrous_seo_sitemap_lastmod(string $iso): ?string {
     return strlen($iso) >= 10 ? substr($iso, 0, 10) : null;
@@ -52,8 +45,6 @@ function doitrous_seo_sitemap_entries(array $snapshot, array $articles): array {
     foreach ($snapshot['pages'] as $p) {
         if (!($p['seo']['index'] ?? true) || !($p['seo']['includeInSitemap'] ?? true)) continue;
         $group = $p['group'] ? ($byGroup[$p['group']] ?? [$p]) : [$p];
-        $alternates = [];
-        foreach ($group as $g) $alternates[$g['lang']] = doitrous_seo_absolute_url($s, $g['lang'], $g['path']);
         $typeDefaults = $s['pageDefaults'][$p['type']] ?? DOITROUS_SEO_PAGE_DEFAULTS;
         $loc = doitrous_seo_absolute_url($s, $p['lang'], $p['path']);
         $out[] = [
@@ -62,7 +53,7 @@ function doitrous_seo_sitemap_entries(array $snapshot, array $articles): array {
             'changefreq' => $typeDefaults['changefreq'],
             'priority' => $p['seo']['priority'] ?? $typeDefaults['priority'] ?? 0.5,
             // A page group holds one URL per plain lang, so it cannot name a per-country version.
-            'alternates' => $articleAlternates[rtrim($loc, '/')] ?? doitrous_seo_with_default($alternates),
+            'alternates' => $articleAlternates[rtrim($loc, '/')] ?? doitrous_seo_group_alternates($s, $group),
         ];
     }
 

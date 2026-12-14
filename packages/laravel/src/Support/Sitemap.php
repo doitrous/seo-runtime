@@ -20,14 +20,6 @@ class Sitemap
         return strlen($iso) >= 10 ? substr($iso, 0, 10) : null;
     }
 
-    private static function withDefault(array $alternates): array
-    {
-        $lang = isset($alternates['en']) ? 'en' : array_key_first($alternates);
-        if ($lang !== null) $alternates['x-default'] = $alternates[$lang];
-
-        return $alternates;
-    }
-
     /** sitemapEntries in sitemap.ts: pages first, then one entry per stored article language. */
     public static function entries(array $snapshot, array $articles): array
     {
@@ -55,8 +47,6 @@ class Sitemap
         foreach ($snapshot['pages'] as $p) {
             if (!($p['seo']['index'] ?? true) || !($p['seo']['includeInSitemap'] ?? true)) continue;
             $group = $p['group'] ? ($byGroup[$p['group']] ?? [$p]) : [$p];
-            $alternates = [];
-            foreach ($group as $g) $alternates[$g['lang']] = Snapshot::absoluteUrl($s, $g['lang'], $g['path']);
             $typeDefaults = $s['pageDefaults'][$p['type']] ?? Snapshot::DEFAULT_PAGE_DEFAULTS;
             $loc = Snapshot::absoluteUrl($s, $p['lang'], $p['path']);
             $out[] = [
@@ -65,7 +55,7 @@ class Sitemap
                 'changefreq' => $typeDefaults['changefreq'],
                 'priority' => $p['seo']['priority'] ?? $typeDefaults['priority'] ?? 0.5,
                 // A page group holds one URL per plain lang, so it cannot name a per-country version.
-                'alternates' => $articleAlternates[rtrim($loc, '/')] ?? self::withDefault($alternates),
+                'alternates' => $articleAlternates[rtrim($loc, '/')] ?? Snapshot::groupAlternates($s, $group),
             ];
         }
 

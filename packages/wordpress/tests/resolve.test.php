@@ -239,6 +239,25 @@ $GLOBALS['__slash_off'] = true;
 check('the doitrous_seo_trailing_slash filter turns it off', doitrous_seo_absolute_url($base, 'ar', '/a-post') === 'https://ex.com/a-post');
 unset($GLOBALS['__slash_off']);
 
+// --- per-country page groups (hub contract 1.28.0) ------------------------------------------
+
+$gs = ['baseUrls' => ['ar' => 'https://ex.com', 'en' => 'https://ex.com']];
+$GLOBALS['__slash_off'] = true;
+$gv = fn (string $lang, string $path, array $h) => ['lang' => $lang, 'path' => $path, 'seo' => ['hreflang' => $h]];
+$grp = [
+    $gv('ar', '/blog/ar/x', ['locale' => 'ar-SA', 'lead' => true, 'source' => true]),
+    $gv('ar', '/blog/ar-eg/x', ['locale' => 'ar-EG', 'lead' => false]),
+    $gv('en', '/blog/en/x', ['locale' => 'en-GB', 'lead' => true]),
+];
+check('a group carrying seo.hreflang keys each version by locale and each language by its lead', doitrous_seo_group_alternates($gs, $grp) === [
+    'ar-SA' => 'https://ex.com/blog/ar/x', 'ar-EG' => 'https://ex.com/blog/ar-eg/x', 'en-GB' => 'https://ex.com/blog/en/x',
+    'ar' => 'https://ex.com/blog/ar/x', 'en' => 'https://ex.com/blog/en/x', 'x-default' => 'https://ex.com/blog/ar/x',
+]);
+check('a group without seo.hreflang keeps one URL per language', doitrous_seo_group_alternates($gs, [['lang' => 'en', 'path' => '/en/a'], ['lang' => 'ar', 'path' => '/ar/a']]) === [
+    'en' => 'https://ex.com/en/a', 'ar' => 'https://ex.com/ar/a', 'x-default' => 'https://ex.com/en/a',
+]);
+unset($GLOBALS['__slash_off']);
+
 // --- summary -------------------------------------------------------------------------------
 
 if ($failures) {

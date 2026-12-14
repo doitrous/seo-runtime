@@ -70,6 +70,13 @@ test('the group query returns the translations resolveSeo needs', async () => {
   assert.deepEqual(await store.listGroup(''), [])
 })
 
+test("a page's seo.hreflang (contract 1.28.0) survives the round trip, with no new column", async () => {
+  const store = await fresh()
+  const hreflang = { locale: 'ar-EG', lead: false }
+  await store.putSnapshot({ ...snapshot, pages: [{ ...snapshot.pages[0], seo: { ...snapshot.pages[0].seo, hreflang } }] })
+  assert.deepEqual((await store.listGroup('k'))[0].seo.hreflang, hreflang)
+})
+
 test('the settings row is readable without loading the whole store', async () => {
   const store = await fresh()
   await store.putSnapshot(snapshot)

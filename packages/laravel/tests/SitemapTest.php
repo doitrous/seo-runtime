@@ -117,6 +117,29 @@ class SitemapTest extends TestCase
         }
     }
 
+    public function test_a_page_group_carrying_seo_hreflang_keys_each_version_by_locale(): void
+    {
+        $store = $this->store();
+        $s = $this->twoLanguageSnapshot(['version' => 25]);
+        $v = fn (string $lang, string $path, array $h) => ['key' => 'article:9:' . $h['locale'], 'type' => 'article', 'lang' => $lang, 'path' => $path, 'group' => 'article:9',
+            'seo' => ['hreflang' => $h] + $s['pages'][0]['seo']] + $s['pages'][0];
+        $s['pages'] = [
+            $v('ar', '/blog/ar/x', ['locale' => 'ar-SA', 'lead' => true, 'source' => true]),
+            $v('ar', '/blog/ar-eg/x', ['locale' => 'ar-EG', 'lead' => false]),
+            $v('en', '/blog/en/x', ['locale' => 'en-GB', 'lead' => true]),
+        ];
+        Snapshot::apply($store, $s);
+        $want = [
+            'ar-SA' => 'https://x.com/blog/ar/x', 'ar-EG' => 'https://x.com/blog/ar-eg/x', 'en-GB' => 'https://x.com/blog/en/x',
+            'ar' => 'https://x.com/blog/ar/x', 'en' => 'https://x.com/blog/en/x', 'x-default' => 'https://x.com/blog/ar/x',
+        ];
+        $entries = Sitemap::entries($store->getSnapshot(), []);
+        $this->assertCount(3, $entries);
+        foreach ($entries as $e) $this->assertEquals($want, $e['alternates']);
+        // The head: the stored group is read back through the store, so the record must survive it.
+        $this->assertEquals($want, Snapshot::resolve($store, '/blog/ar-eg/x', 'ar')['alternates']);
+    }
+
     public function test_an_article_is_listed_at_the_configured_article_path(): void
     {
         $store = $this->store();

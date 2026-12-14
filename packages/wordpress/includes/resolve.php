@@ -19,6 +19,30 @@ function doitrous_seo_normalize_path(string $path): string {
     return strlen($withSlash) > 1 ? rtrim($withSlash, '/') : '/';
 }
 
+/**
+ * hreflang for a page group (core-js `groupAlternates`). Keyed by plain `lang`, `x-default` the
+ * `en` member, else the first. A group whose members carry `seo.hreflang` (hub contract 1.28.0: the
+ * versions of a per-country article) follows the article rule instead: every locale → its URL,
+ * each language → its lead's URL, `x-default` → the source (else `en`, else the first).
+ */
+function doitrous_seo_group_alternates(array $s, array $group): array {
+    $out = [];
+    $url = fn (array $g) => doitrous_seo_absolute_url($s, $g['lang'], $g['path']);
+    $localized = false;
+    foreach ($group as $g) if (!empty($g['seo']['hreflang']['locale'])) $localized = true;
+    if (!$localized) {
+        foreach ($group as $g) $out[$g['lang']] = $url($g);
+    } else {
+        foreach ($group as $g) if (!empty($g['seo']['hreflang']['locale'])) $out[$g['seo']['hreflang']['locale']] = $url($g);
+        foreach ($group as $g) if (($g['seo']['hreflang']['lead'] ?? true) !== false && !isset($out[$g['lang']])) $out[$g['lang']] = $url($g);
+        foreach ($group as $g) if (!empty($g['seo']['hreflang']['source'])) return $out + ['x-default' => $url($g)];
+    }
+    $lang = isset($out['en']) ? 'en' : array_key_first($out);
+    if ($lang !== null) $out['x-default'] = $out[$lang];
+
+    return $out;
+}
+
 function doitrous_seo_absolute_url(array $settings, string $lang, string $path): string {
     $urls = $settings['baseUrls'] ?? [];
     $origin = rtrim($urls[$lang] ?? (reset($urls) ?: ''), '/');
@@ -144,11 +168,8 @@ function doitrous_seo_compose(?array $page, array $settings, string $path, strin
     $description = $seo['metaDescription'] ?? '';
     $canonical = trim($seo['canonical'] ?? '') ?: doitrous_seo_absolute_url($s, $lang, $path);
 
-    $alternates = [];
-    foreach ($group as $g) $alternates[$g['lang']] = doitrous_seo_absolute_url($s, $g['lang'], $g['path']);
-    if (!$group && $page) $alternates[$page['lang']] = $canonical;
-    $defaultLang = isset($alternates['en']) ? 'en' : array_key_first($alternates);
-    if ($defaultLang !== null) $alternates['x-default'] = $alternates[$defaultLang];
+    $alternates = $group ? doitrous_seo_group_alternates($s, $group)
+        : ($page ? [$page['lang'] => $canonical, 'x-default' => $canonical] : []);
 
     $pageOg = $seo['og'] ?? DOITROUS_SEO_EMPTY_META;
     $og = [
