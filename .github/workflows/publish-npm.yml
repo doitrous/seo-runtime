@@ -2,25 +2,35 @@ name: publish-npm
 on:
   push:
     tags: ['v*']
+  # Re-publish a tag that is already pushed (for example after a failed publish). The run uses this
+  # workflow file from the branch it is started on, and builds and publishes the tag's code.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag to publish, e.g. v0.2.7'
+        required: true
 permissions:
   contents: read
   id-token: write
 jobs:
   publish:
     runs-on: ubuntu-latest
-    # Job level, NOT on the last step: attached to one step, the first two publishes run without a
-    # token and 401.
+    # npm trusted publishing: no token. Each package on npmjs.com names this repository and this
+    # workflow file (publish-npm.yml) as its trusted publisher, and npm swaps the job's GitHub OIDC
+    # token (id-token: write, above) for a short-lived publish token. Needs npm 11.5.1 or later.
     env:
-      NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      TAG: ${{ inputs.tag || github.ref_name }}
     steps:
       - uses: actions/checkout@v4
+        with: { ref: '${{ env.TAG }}' }
       - uses: actions/setup-node@v4
         with: { node-version: '22', registry-url: 'https://registry.npmjs.org' }
+      - run: npm install -g npm@^11.5.1
       - name: Verify the tag matches every publishable package version
         run: |
           node -e "
             const fs = require('fs');
-            const tag = (process.env.GITHUB_REF_NAME || '').replace(/^v/, '');
+            const tag = (process.env.TAG || '').replace(/^v/, '');
             const pkgs = ['packages/core-js/package.json', 'packages/next/package.json', 'packages/express/package.json'];
             const mismatched = pkgs.filter((p) => JSON.parse(fs.readFileSync(p, 'utf8')).version !== tag);
             const src = fs.readFileSync('packages/core-js/src/index.ts', 'utf8');
@@ -37,7 +47,8 @@ jobs:
       - run: npm test
       # Order matters: -next and -express depend on the exact core version.
       # No --provenance: npm only accepts provenance attestations from PUBLIC source repositories
-      # and this one is private (E422 on publish). Re-add the flag if the repo goes public.
+      # and this one is private (E422 on publish). Trusted publishing adds provenance by itself
+      # once the repo is public.
       - run: npm publish -w @omary98/seo-runtime-core
       - run: npm publish -w @omary98/seo-runtime-next
       - run: npm publish -w @omary98/seo-runtime-express
