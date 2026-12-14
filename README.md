@@ -286,7 +286,11 @@ embedded from any of these sites behaves identically.
 3. Composer needs nothing further: sites already pointed at this VCS repository resolve the new
    tag as soon as they `composer update`.
 
-One-time setup: add an `NPM_TOKEN` repository secret (an npm automation token with publish rights)
-before the first tag. The packages publish under `@omary98`, the scope every npm account owns
+Publishing uses npm trusted publishing, so there is no npm token to keep or renew. One-time setup,
+per package (`@omary98/seo-runtime-core`, `-next`, `-express`): on npmjs.com, open the package's
+Settings, and under Trusted Publisher choose GitHub Actions with organization or user `doitrous`,
+repository `seo-runtime` and workflow filename `publish-npm.yml`. To re-publish a tag whose
+publish failed, run the `publish-npm` workflow by hand from `main` (Actions → publish-npm → Run
+workflow) with that tag. The packages publish under `@omary98`, the scope every npm account owns
 automatically for its own username, so no organization is needed — `publishConfig.access: public`
 in each `package.json` makes the first publish public rather than a paid private package.
