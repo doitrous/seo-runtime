@@ -46,9 +46,8 @@ jobs:
       - run: npm run build      # -next and -express import core's dist; build before test
       - run: npm test
       # Order matters: -next and -express depend on the exact core version.
-      # No --provenance: npm only accepts provenance attestations from PUBLIC source repositories
-      # and this one is private (E422 on publish). Trusted publishing adds provenance by itself
-      # once the repo is public.
+      # No --provenance flag needed: this repository is public, so trusted publishing signs and
+      # attaches provenance by itself. (npm refuses provenance from a private repository.)
       - run: npm publish -w @omary98/seo-runtime-core
       - run: npm publish -w @omary98/seo-runtime-next
       - run: npm publish -w @omary98/seo-runtime-express
